@@ -179,9 +179,11 @@ function ensureStyles(): void {
       display: grid;
       gap: 6px;
     }
-    .wsp-field-span-2 { grid-column: span 2; }
+    .wsp-field-span-2 { grid-column: 1 / -1; }
     /* The display rules above would otherwise win over the hidden attribute. */
     .workspace-scheduled-prompts [hidden] { display: none; }
+    .workspace-scheduled-prompts summary { cursor: pointer; font-size: 12px; color: var(--wsp-muted); }
+    .workspace-scheduled-prompts summary + * { margin-top: 10px; }
     .wsp-field label {
       font-weight: 600;
       font-size: 12px;
@@ -939,9 +941,7 @@ export class WorkspaceScheduledPromptsApp {
       this.taskForm()
     );
 
-    const right = document.createElement("div");
-    right.className = "wsp-stack";
-    right.append(
+    left.append(
       renderExecutionBanner(snapshot.capability, snapshot.executionProfile, {
         onSave: (request) => {
           const workspacePath = this.state.snapshot.workspacePath;
@@ -965,6 +965,8 @@ export class WorkspaceScheduledPromptsApp {
         }
       })
     );
+    const right = document.createElement("div");
+    right.className = "wsp-stack";
     right.append(
       renderScheduleList(snapshot.tasks, {
         onEdit: (taskId) => this.state.patch({

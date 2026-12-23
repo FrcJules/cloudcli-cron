@@ -119,8 +119,9 @@ describe("scheduler service integration", () => {
     expect(replayCheck.runs).toHaveLength(1);
   });
 
-  it("marks due runs as missed when no execution profile is configured", async () => {
+  it("marks due runs as missed when the execution settings are incomplete", async () => {
     const scheduler = new SchedulerService();
+    await scheduler.saveExecutionProfile({ workspacePath, command: "", args: [] });
     await scheduler.createTask({
       workspacePath,
       name: "Morning summary",
@@ -140,11 +141,12 @@ describe("scheduler service integration", () => {
 
     const updated = await loadWorkspaceLedger(workspacePath);
     expect(updated.runs[0]?.status).toBe("missed");
-    expect(updated.runs[0]?.outcomeSummary).toContain("Configure a local execution command");
+    expect(updated.runs[0]?.outcomeSummary).toContain("Local execution settings are incomplete");
   });
 
   it("records all missed recurring occurrences in one tick and resumes from the next future slot", async () => {
     const scheduler = new SchedulerService();
+    await scheduler.saveExecutionProfile({ workspacePath, command: "", args: [] });
     const recurrence = {
       scheduleType: "daily" as const,
       timezone: "Europe/Paris",
@@ -181,7 +183,7 @@ describe("scheduler service integration", () => {
     expect(updated.runs).toHaveLength(expectedOccurrences.length);
     expect(updated.runs.every((run) => run.status === "missed")).toBe(true);
     expect(updated.runs.map((run) => run.scheduledFor).sort()).toEqual([...expectedOccurrences].sort());
-    expect(updated.runs.every((run) => run.outcomeSummary.includes("Configure a local execution command"))).toBe(true);
+    expect(updated.runs.every((run) => run.outcomeSummary.includes("Local execution settings are incomplete"))).toBe(true);
     expect(updated.tasks[0]?.nextRunAt).toBe(
       nextOccurrenceForRecurrence(recurrence, expectedOccurrences.at(-1))
     );
@@ -189,6 +191,7 @@ describe("scheduler service integration", () => {
 
   it("does not execute paused tasks until they are resumed", async () => {
     const scheduler = new SchedulerService();
+    await scheduler.saveExecutionProfile({ workspacePath, command: "", args: [] });
     const task = await scheduler.createTask({
       workspacePath,
       name: "Morning summary",
@@ -253,6 +256,7 @@ describe("scheduler service integration", () => {
 
   it("duplicates tasks and supports a manual run-now without waiting for the next occurrence", async () => {
     const scheduler = new SchedulerService();
+    await scheduler.saveExecutionProfile({ workspacePath, command: "", args: [] });
     const task = await scheduler.createTask({
       workspacePath,
       name: "Morning summary",
@@ -279,6 +283,7 @@ describe("scheduler service integration", () => {
 
   it("retries the latest failed run against the same workspace task", async () => {
     const scheduler = new SchedulerService();
+    await scheduler.saveExecutionProfile({ workspacePath, command: "", args: [] });
     const task = await scheduler.createTask({
       workspacePath,
       name: "Retry target",
@@ -355,14 +360,16 @@ describe("scheduler service integration", () => {
     await finished;
   });
 
-  it("finds a command installed in the user's own folder", async () => {
+  it("runs with Claude Code from the user's own folder when nothing is configured", async () => {
     const userBin = path.join(tempHome, ".local", "bin");
     await mkdir(userBin, { recursive: true });
-    await writeFile(path.join(userBin, "user-only-cli"), "#!/bin/sh\ncat\n", { mode: 0o755 });
+    await writeFile(path.join(userBin, "claude"), "#!/bin/sh\necho \"args: $*\"\ncat\n", { mode: 0o755 });
     const scheduler = new SchedulerService();
-    await scheduler.saveExecutionProfile({ workspacePath, command: "user-only-cli", args: [] });
     const task = await scheduler.createTask({ workspacePath, name: "Task", prompt: "Say hello", recurrence: daily });
 
-    expect((await scheduler.createManualRun(task.id, workspacePath)).outcomeSummary).toContain("Say hello");
+    const run = await scheduler.createManualRun(task.id, workspacePath);
+
+    expect(run.outcomeSummary).toContain("--permission-mode acceptEdits");
+    expect(run.outcomeSummary).toContain("Say hello");
   });
 });

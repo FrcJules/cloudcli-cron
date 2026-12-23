@@ -22,7 +22,12 @@ import {
   validateRecurrenceDefinition
 } from "./recurrence.js";
 import { LocalExecutionAdapter } from "./execution-adapter.js";
-import { createExecutionProfile, normalizeExecutionProfile, resolveExecutionCapability } from "./settings.js";
+import {
+  createExecutionProfile,
+  effectiveExecutionProfile,
+  normalizeExecutionProfile,
+  resolveExecutionCapability
+} from "./settings.js";
 import { listWorkspaceLedgers, loadWorkspaceLedger, saveWorkspaceLedger } from "./storage.js";
 
 const EXECUTION_GRACE_WINDOW_MS = 90_000;
@@ -403,9 +408,9 @@ export class SchedulerService {
       task.nextRunAt = computeTaskNextRun(task, scheduledFor);
     }
 
-    const profile = normalizeExecutionProfile(ledger.executionProfile);
+    const profile = effectiveExecutionProfile(ledger.workspaceKey, ledger.executionProfile);
     const capability = resolveExecutionCapability(profile);
-    if (capability.status !== "ready" || !profile) {
+    if (capability.status !== "ready") {
       const status: RunStatus = options?.manual ? "failed" : "missed";
       const blocked = createRun(
         task,
